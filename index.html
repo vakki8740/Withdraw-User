@@ -1,0 +1,136 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>User - Verify Code</title>
+  <style>
+    body{font-family:Poppins,Arial;margin:0;background:#0d0d0d;display:flex;align-items:center;justify-content:center;height:100vh;color:#fff}
+    .box{background:#1a1f2e;padding:22px;border-radius:10px;width:360px;text-align:center}
+    .profile-image{width:100px;height:100px;border-radius:50%;object-fit:cover;margin-bottom:10px;border:3px solid #f1c40f}
+    input{width:100%;padding:12px;border-radius:6px;border:none;margin-bottom:10px;box-sizing:border-box}
+    button{width:100%;padding:12px;border:none;border-radius:6px;color:#fff;font-weight:700;cursor:pointer;margin-top:6px}
+    .paste{background:#007bff} .next{background:#28a745} .submit{background:#28a745}
+    .msg{margin-top:12px;font-weight:700}
+    .ok{color:#4caf50} .bad{color:#e74c3c}
+    #withdrawalForm{display:none;margin-top:20px}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <img id="profileImage" src="https://via.placeholder.com/100" alt="Profile Image" class="profile-image">
+    <h3>Enter Withdrawal Code</h3>
+    <div id="codeVerification">
+        <input id="userCode" placeholder="Paste or type code here">
+        <button class="paste" onclick="pasteCode()">📋 Paste Code</button>
+        <button class="next" onclick="checkCode()">NEXT</button>
+        <div id="msg" class="msg"></div>
+    </div>
+
+    <div id="withdrawalForm">
+        <h4>Enter Your Details</h4>
+        <input id="userName" placeholder="Your Name" required>
+        <input id="userUpi" placeholder="Your UPI ID" required>
+        <input id="userMobile" placeholder="Your Mobile Number" required>
+        <button class="submit" onclick="submitDetails()">Submit</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBGzwLIeQsgkoSd8uHunzBoH_osO9Etu1w",
+      authDomain: "tournament-bot-59b94.firebaseapp.com",
+      databaseURL: "https://tournament-bot-59b94-default-rtdb.firebaseio.com",
+      projectId: "tournament-bot-59b94",
+      storageBucket: "tournament-bot-59b94.firebasestorage.app",
+      messagingSenderId: "366077374761",
+      appId: "1:366077374761:web:7118a0b0cd11b472500738",
+      measurementId: "G-43RL6V2LWJ"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    // const storage = firebase.storage(); // Not needed for URL display
+    // const storageRef = storage.ref(); // Not needed for URL display
+
+    // Fetch and display the profile image from Realtime Database
+    db.ref("userPanelImage/url").on("value", (snapshot) => {
+      const imageUrl = snapshot.val();
+      const profileImageElement = document.getElementById('profileImage');
+      if (imageUrl) {
+        profileImageElement.src = imageUrl;
+      } else {
+        // Fallback to a placeholder if no URL is set
+        profileImageElement.src = "https://via.placeholder.com/100";
+      }
+    });
+
+    async function checkCode(){
+      const userCode = document.getElementById("userCode").value.trim();
+      const msgEl = document.getElementById("msg");
+      msgEl.innerText = ""; msgEl.className = "msg";
+
+      if(!userCode){ msgEl.innerText = "⚠️ Enter code first"; msgEl.classList.add("bad"); return; }
+
+      try {
+        const snap = await db.ref("withdrawalCode/latest").once('value');
+        const val = snap.val();
+        let savedCode = null;
+        if(val === null || val === undefined){
+          msgEl.innerText = "⚠️ No code found."; msgEl.classList.add("bad"); return;
+        }
+        if(typeof val === 'string') savedCode = val;
+        else if(typeof val === 'object' && val.code) savedCode = val.code;
+        else savedCode = String(val);
+
+        if(userCode === savedCode){
+          msgEl.innerText = "✅ Code valid. Please enter your details."; msgEl.classList.add("ok");
+          document.getElementById('codeVerification').style.display = 'none';
+          document.getElementById('withdrawalForm').style.display = 'block';
+        } else {
+          msgEl.innerText = "❌ Invalid code — try again."; msgEl.classList.add("bad");
+        }
+      } catch(err){
+        console.error("Check error:", err);
+        msgEl.innerText = "⚠️ Error checking code. See console."; msgEl.classList.add("bad");
+      }
+    }
+
+    async function submitDetails() {
+      const name = document.getElementById('userName').value.trim();
+      const upiId = document.getElementById('userUpi').value.trim();
+      const mobile = document.getElementById('userMobile').value.trim();
+
+      if(!name || !upiId || !mobile) {
+        alert("Please fill in all the details.");
+        return;
+      }
+      const userData = {
+        name: name,
+        upiId: upiId,
+        mobile: mobile,
+        timestamp: Date.now()
+      };
+      try {
+        await db.ref("userDetails/latest").set(userData);
+        alert("Details submitted successfully! Admin has been notified.");
+        window.location.href = "thank-you.html";
+      } catch(err) {
+        console.error("Submit error:", err);
+        alert("Failed to submit details. Please try again.");
+      }
+    }
+
+    async function pasteCode(){
+      try {
+        const text = await navigator.clipboard.readText();
+        if(text) document.getElementById("userCode").value = text;
+        else alert("Clipboard empty");
+      } catch(e){
+        alert("Clipboard access blocked. Paste manually.");
+      }
+    }
+  </script>
+</body>
+</html>
